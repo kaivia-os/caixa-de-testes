@@ -1,0 +1,39 @@
+# CI da caixa de testes: os testes e a varredura de segredos (gitleaks) em todo PR e no main.
+# 21/12/2026 (mathfall/hub-codigo#3112, fase 0, trilha A6): o padrão mínimo pede gitleaks em todo repositório vivo.
+# O repositório é público, então o runner do GitHub não gasta cota. Ações e imagem fixadas (tag mutável é risco):
+# checkout pelo SHA, gitleaks pelo digest. O checkout não guarda a credencial, e o gitleaks lê a pasta só para leitura.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Testes
+        run: python3 -m unittest discover -s tests -v
+
+  segredos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: "Gitleaks na história inteira (o valor nunca aparece: --redact)"
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46 \
+            git /repo --redact --no-banner --exit-code 1
